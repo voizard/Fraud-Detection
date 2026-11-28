@@ -73,3 +73,10 @@ Details: `notebooks/01_datenqualitaet.ipynb`
 Schritt 2: zeitbasierter Split (Train/Val/Test) auf Basis von `TransactionDT`.
 Der Split passiert bewusst **im Modell**, nicht in dbt — so bleibt die
 Feature-Tabelle unabhängig von der Split-Entscheidung.
+
+## Stand
+
+Die Pipeline ist **fertig und getestet** (`dbt build` grün). Sie liefert die
+Feature-Tabelle für alle Notebooks 01–10; die Schritte 2–10 (Split, Metriken,
+Modelle, Kostenmatrix, Signifikanz, SHAP, Betrieb) laufen darüber.
+Siehe Haupt-`README.md` und `notebooks/`.
