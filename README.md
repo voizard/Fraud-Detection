@@ -1,8 +1,8 @@
 # Fraud Detection — IEEE-CIS
 
 A fraud-detection project on the **IEEE-CIS Fraud Detection** dataset, built as one continuous
-path from data quality to production serving. Not a pile of notebooks: **10 steps, each with a
-documented reason** for why it is done the way it is.
+path from the business question to production serving. Not a pile of notebooks: **11 steps
+(0–10), each with a documented reason** for why it is done the way it is.
 
 The dataset is an unforgiving case: heavily imbalanced (3.5 % fraud), strongly anonymized (most
 features are called `C1`, `D15`, `V280`) and **unstable over time**. That is exactly what makes
@@ -46,7 +46,8 @@ split would leak the future, so the split must be time-based).
 ├── src/
 │   ├── metrics.py               # pr_auc, lift_at, kosten_pauschal (cost function)
 │   ├── psi.py                   # PSI drift (numeric + categorical)
-│   ├── make_charts.py           # generates charts/ from the real notebook numbers
+│   ├── make_charts_tex.py       # charts/ as real LaTeX/TikZ figures (Helvetica)
+│   ├── make_pdf.py              # notebook -> HTML/PDF with per-cell explanation boxes
 │   ├── serving/
 │   │   ├── app.py               # FastAPI: /health, /predict, /predict_batch
 │   │   ├── model.txt            # trained LightGBM model
@@ -77,10 +78,11 @@ Two decisions that make the difference:
 
 ---
 
-## Method — the ten steps
+## Method — the eleven steps (0–10)
 
 | # | Step | Notebook | Core statement |
 |---|---|---|---|
+| 0 | Frame the decision | — (Notion) | Fraud is a **decision problem**, not a model problem: fix metric, threshold and capacity *before* modelling |
 | 1 | Data quality | `01_datenqualitaet.ipynb` | The fraud rate drifts over time — a data problem, not a model problem |
 | 2 | Split & cleaning | `02_split_und_bereinigung.ipynb` | Time-based 70/15/15 split with a 7-day gap; do **not** impute missing values |
 | 3 | Metric framework | `03_metrikgeruest.ipynb` | At 3.5 % fraud, accuracy is worthless — PR-AUC and lift are what count |
@@ -97,6 +99,13 @@ Two decisions that make the difference:
 # Results
 
 Every number below comes from a real execution of the notebooks. Charts are in `charts/`.
+
+## 0. Frame the decision first
+
+Before any model exists, the business side is fixed: *what is more expensive — a missed fraud
+or a false alarm? Who decides when an alert fires? How much review capacity is there?* Those
+answers set the metric, the threshold and the model choice — not the other way round. Without a
+baseline, no model number means anything. Steps 3, 5 and 7 all trace back to this step.
 
 ## 1. The model chain — where the jump came from
 
