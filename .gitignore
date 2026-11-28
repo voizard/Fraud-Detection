@@ -32,3 +32,6 @@ Thumbs.db
 # --- Interne Helfer (bleiben lokal, NICHT ins Repo) ----------------------
 build_notion_fahrplan.py
 src/notion_upload_pdfs.py
+
+# --- LaTeX-Zwischendateien der Charts -----------------------------------
+build_charts/
