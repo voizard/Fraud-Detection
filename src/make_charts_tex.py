@@ -21,10 +21,12 @@ os.makedirs(OUT, exist_ok=True)
 
 PREAMBLE = r"""\documentclass[border=12pt]{standalone}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage[italic,defaultmathsizes]{mathastext}
 \usepackage{amsmath}
 \usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
+\pgfplotsset{compat=1.18, every axis/.append style={font=\sffamily}}
 \usepgfplotslibrary{fillbetween}
 \usepackage{eurosym}
 \usepackage{xcolor}
@@ -145,8 +147,7 @@ CHARTS.append(("03_kosten_vergleich", r"""
   \node[anchor=south, font=\scriptsize\bfseries] at (3.5,332.584) {332,584 \euro{}};
   \draw[<->, cgruen, very thick] (4.15,332.584) -- (4.15,488.271);
   \node[cgruen, font=\scriptsize\bfseries, anchor=west] at (4.22,410)
-    {$-31.9\%$\\$(155{,}687$ \euro{}$)$};
-  \node[anchor=north, font=\scriptsize, align=center] at (0.5,-0.010) {No model\\(let all through)};
+    {$-31.9\%$\\$(155{,}687$ \euro{}$)$};  \node[anchor=north, font=\scriptsize, align=center] at (0.5,-0.010) {No model\\(let all through)};
   \node[anchor=north, font=\scriptsize, align=center] at (1.5,-0.010) {Global\\threshold};
   \node[anchor=north, font=\scriptsize, align=center] at (2.5,-0.010) {Global\\calibrated};
   \node[anchor=north, font=\scriptsize, align=center] at (3.5,-0.010) {AMOUNT-\\DEPENDENT\\(recommended)};
@@ -348,7 +349,7 @@ CHARTS.append(("08_kalibrierung", r"""
   \node[anchor=north, font=\scriptsize, align=center] at (1.5,-0.008) {Calibrated};
   \node[anchor=north, font=\scriptsize, align=center] at (2.5,-0.008) {True rate\\(reference)};
   \draw[<->, crot, thick] (0.95,0.0330) -- (0.95,0.2274);
-  \node[crot, font=\scriptsize\bfseries, anchor=west, align=left] at (1.02,0.235)
+  \node[crot, font=\scriptsize\bfseries, anchor=west, align=left] at (1.12,0.245)
     {raw score is $6.9\times$ too high\\$\to$ the cost rule would be WRONG};
 \end{tikzpicture}
 """))
