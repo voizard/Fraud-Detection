@@ -28,3 +28,7 @@ pdf/*.html
 # --- Betriebssystem ------------------------------------------------------
 .DS_Store
 Thumbs.db
+
+# --- Interne Helfer (bleiben lokal, NICHT ins Repo) ----------------------
+build_notion_fahrplan.py
+src/notion_upload_pdfs.py

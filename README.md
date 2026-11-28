@@ -1,201 +1,367 @@
 # Fraud Detection — IEEE-CIS
 
-Ein Betrugserkennungs-Projekt auf dem **IEEE-CIS Fraud Detection**-Datensatz, gebaut als
-durchgehender Weg von der Datenqualität bis zum Betrieb. Kein Notebook-Sammelbecken, sondern
-**11 Schritte mit Begründung** — jeder Schritt erklärt, *warum* er so und nicht anders
-gemacht ist.
+A fraud-detection project on the **IEEE-CIS Fraud Detection** dataset, built as one continuous
+path from data quality to production serving. Not a pile of notebooks: **10 steps, each with a
+documented reason** for why it is done the way it is.
 
-Der Datensatz ist ein **kompromissloser** Fall: extrem unbalanciert (3,5 % Betrug), stark
-anonymisiert (die meisten Merkmale heißen `C1`, `D15`, `V280`) und **zeitlich instabil**.
-Genau deshalb taugt er als Übung — er verzeiht keine Nachlässigkeit.
-
----
-
-## Ergebnis in einem Satz
-
-Ein **LightGBM**-Modell mit **PR-AUC ≈ 0,47** auf dem Testset (Baseline 0,067), einer
-**kostenbasierten Schwelle**, **SHAP-Erklärungen** für Einzelfälle und einem
-**FastAPI-Scoring-Endpunkt** samt **PSI-Drift-Monitoring**.
+The dataset is an unforgiving case: heavily imbalanced (3.5 % fraud), strongly anonymized (most
+features are called `C1`, `D15`, `V280`) and **unstable over time**. That is exactly what makes
+it a useful exercise — it does not forgive carelessness.
 
 ---
 
-## Der rote Faden
+## Result in one sentence
 
-```
-Datensorgfalt  →  ehrliches Messen  →  Modell  →  Kosten
-      (1–2)            (3)            (4–6)       (7)
-        ↓
-   Beweis  →  Erklärung  →  Betrieb
-    (8)         (9)          (10)
-```
-
-Jeder Schritt hat ein Notebook und ein PDF mit **Erklärungsboxen** je Code-Zelle
-(*Worum es geht / Was hier passiert / Warum so und nicht anders*).
+A **LightGBM** model with **PR-AUC ≈ 0.47** on the test set (baseline 0.067), an
+**amount-dependent cost threshold**, **SHAP explanations** for individual cases, and a
+**FastAPI scoring endpoint** with **PSI drift monitoring**.
 
 ---
 
-## Die 11 Schritte
+## Dataset
 
-| # | Schritt | Notebook | Kernaussage |
-|---|---|---|---|
-| 0 | Auftrag & Entscheidung klären | — | Was ist überhaupt die Entscheidung, die das Modell stützt? |
-| 1 | Datenqualität prüfen | `01_datenqualitaet.ipynb` | Betrugsrate schwankt über die Zeit — das ist ein Datenproblem, kein Modellproblem |
-| 2 | Split & Bereinigung | `02_split_und_bereinigung.ipynb` | Zeitbasierter Split 70/15/15 mit 7-Tage-Gap; Missing **nicht** imputieren |
-| 3 | Metrikgerüst | `03_metrikgeruest.ipynb` | Bei 3,5 % Betrug ist Accuracy wertlos — PR-AUC und Lift zählen |
-| 4 | Baseline | `04_baseline.ipynb` | Logistische Regression als Messlatte, nicht als Alibi |
-| 5 | Imbalance | `05_imbalance.ipynb` | `scale_pos_weight` vs. Resampling — was hilft wirklich? |
-| 6 | Modell ausbauen | `06_lightgbm.ipynb` | LightGBM: PR-AUC ≈ 0,43 → Modell mit Substanz |
-| 7 | Schwelle über Kostenmatrix | `07_kostenmatrix.ipynb` | Die Schwelle ist eine **Geschäftsentscheidung**, keine Modellentscheidung |
-| 8 | Signifikanz prüfen | `08_signifikanz.ipynb` | Walk-Forward-CV + Bootstrap: ist der Unterschied echt? |
-| 9 | Erklärbarkeit (SHAP) | `09_shap.ipynb` | Global + lokal — und die ehrliche Grenze bei anonymisierten Merkmalen |
-| 10 | Betrieb & Monitoring | `10_betrieb.ipynb` | Modell-Artefakt, FastAPI-Endpunkt, PSI-Drift-Check |
+| Property | Value |
+|---|---|
+| Transactions | 590,540 × 394 columns |
+| Fraud | 20,663 (3.499 %) — 1 fraud per 27 legitimate |
+| Time span | 182 days (~6 months), `TransactionDT` offset |
+| Fraud rate over time | 2.569 % → 4.123 % (not constant) |
+| Identity data available | 144,233 rows (24.4 %) |
+| Columns >50 % missing | 174 |
+| Integrity | `TransactionID` unique, no duplicate rows |
+
+Two facts from this table drive every later decision: the **class imbalance** (accuracy is
+worthless, so PR-AUC and a cost matrix are required) and the **drifting fraud rate** (a random
+split would leak the future, so the split must be time-based).
 
 ---
 
-## Projektstruktur
+## Repository structure
 
 ```
 .
-├── notebooks/          # 11 Notebooks (01–10), alle real durchgelaufen
-├── pdf/                # PDFs mit Erklärungsboxen je Zelle
+├── notebooks/              # 10 notebooks (01–10), all executed for real
+├── pdf/                    # one PDF per notebook, with per-cell explanation boxes
+├── charts/                 # result charts used in this README
 ├── src/
-│   ├── metrics.py             # pr_auc, lift_at, kosten_pauschal
-│   ├── psi.py                 # PSI-Drift (numerisch + kategorial)
+│   ├── metrics.py               # pr_auc, lift_at, kosten_pauschal (cost function)
+│   ├── psi.py                   # PSI drift (numeric + categorical)
+│   ├── make_charts.py           # generates charts/ from the real notebook numbers
 │   ├── serving/
-│   │   ├── app.py             # FastAPI: /health, /predict, /predict_batch
-│   │   ├── model.txt          # trainiertes LightGBM-Modell
-│   │   └── feature_config.json# Feature-Liste, Kategorien-Codes, Schwelle
-│   ├── _make_nb0*.py          # Generatoren für die Notebooks (reproduzierbar)
-│   ├── make_pdf.py            # Notebook -> PDF mit Erklärungsboxen
-│   └── 01_datenprofil*.py     # erste Datenprofilerstellung
-├── dbt_fraud/          # dbt-Pipeline (DuckDB): staging -> intermediate -> mart
+│   │   ├── app.py               # FastAPI: /health, /predict, /predict_batch
+│   │   ├── model.txt            # trained LightGBM model
+│   │   └── feature_config.json  # feature order, category codes, threshold
+│   └── _make_nb0*.py            # reproducible notebook generators
+├── dbt_fraud/              # dbt pipeline (DuckDB): staging → intermediate → mart
 └── requirements.txt
 ```
 
----
+### The dbt pipeline
 
-## Die dbt-Pipeline
-
-Die Feature-Aufbereitung ist als **dbt-Projekt auf DuckDB** gebaut — nicht im Notebook
-versteckt. Grund: Features, die im Notebook entstehen, sind nicht reproduzierbar und nicht
-testbar.
+Feature engineering lives in a **dbt project on DuckDB**, not hidden in a notebook. Features
+created inside a notebook are neither reproducible nor testable.
 
 ```
-staging/      stg_transactions, stg_identity        (Rohdaten, 1:1)
-intermediate/ int_card_features, int_time_features  (Aggregate, nur vergangenheitsbasiert)
-marts/        fct_fraud_features                    (fertige Feature-Tabelle)
+staging/       stg_transactions, stg_identity         (raw data, 1:1)
+intermediate/  int_card_features, int_time_features   (aggregates, past-only)
+marts/         fct_fraud_features                     (final feature table)
 ```
 
-**Zwei Entscheidungen, die den Unterschied machen:**
+Two decisions that make the difference:
 
-1. **Frequenz-Features sind rein vergangenheitsbasiert.** Ein Zähler wie „wie oft kam diese
-   Karte bisher vor" darf **nur** Zeilen vor der aktuellen zählen. Sonst kennt das Modell die
-   Zukunft — Leakage, und die Testmetrik wird zur Illusion.
-2. **Ein 7-Tage-Gap zwischen Trainings- und Validierungszeitraum.** Aggregate „bluten" sonst
-   über die Split-Grenze.
-
-Beides ist im Notebook 02 und im Toggle „Leakage-Fix" dokumentiert.
+1. **Frequency features are strictly past-based.** A counter such as "how often has this card
+   appeared so far" may only count rows *before* the current one. Otherwise the model knows the
+   future — leakage — and the test metric becomes an illusion.
+2. **A 7-day gap** between training and validation periods. Aggregates would otherwise bleed
+   across the split boundary.
 
 ---
 
-## Betrieb (Schritt 10)
+## Method — the ten steps
 
-**Modell-Artefakt** — `model.txt` **plus** `feature_config.json`. Die Konfiguration ist kein
-Beiwerk: ohne sie kennt der Server die Feature-*Reihenfolge* und die Kategorien-Codes nicht.
-Ein Modell ohne Konfiguration ist unbrauchbar.
+| # | Step | Notebook | Core statement |
+|---|---|---|---|
+| 1 | Data quality | `01_datenqualitaet.ipynb` | The fraud rate drifts over time — a data problem, not a model problem |
+| 2 | Split & cleaning | `02_split_und_bereinigung.ipynb` | Time-based 70/15/15 split with a 7-day gap; do **not** impute missing values |
+| 3 | Metric framework | `03_metrikgeruest.ipynb` | At 3.5 % fraud, accuracy is worthless — PR-AUC and lift are what count |
+| 4 | Baseline | `04_baseline.ipynb` | Logistic regression as a yardstick, not as an alibi |
+| 5 | Imbalance | `05_imbalance.ipynb` | `scale_pos_weight` vs. resampling — what actually helps? |
+| 6 | Model build-out | `06_lightgbm.ipynb` | LightGBM: PR-AUC ≈ 0.41 → a model with substance |
+| 7 | Threshold via cost matrix | `07_kostenmatrix.ipynb` | The threshold is a **business decision**, not a model decision |
+| 8 | Significance | `08_signifikanz.ipynb` | Walk-forward CV + bootstrap: is the difference real? |
+| 9 | Explainability (SHAP) | `09_shap.ipynb` | Global + local — and the honest limit at anonymized features |
+| 10 | Operations & monitoring | `10_betrieb.ipynb` | Model artifact, FastAPI endpoint, PSI drift check |
 
-**Scoring-Endpunkt** (FastAPI):
+---
 
-```bash
-cd src/serving
-uvicorn app:app --host 127.0.0.1 --port 8130
-```
+# Results
 
-```bash
-curl -s localhost:8130/health
-curl -s -X POST localhost:8130/predict -H 'Content-Type: application/json' \
-  -d '{"TransactionAmt":150.0,"ProductCD":"W","card4":"visa","card6":"credit"}'
-```
+Every number below comes from a real execution of the notebooks. Charts are in `charts/`.
 
-**Der stille Killer im Betrieb:** Der Server rechnet `log_amount` selbst
-(`LN(1 + TransactionAmt)`) — genau wie die dbt-Pipeline. Rechnet das Serving anders als das
-Training, stürzt nichts ab, die Scores sind einfach falsch. Das Notebook prüft deshalb
-Server-Score **gegen** Notebook-Score: identisch.
+## 1. The model chain — where the jump came from
 
-**Drift-Monitoring (PSI):**
+![Model chain](charts/01_modellkette_prauc.png)
 
-| PSI | Bedeutung | Aktion |
+PR-AUC baseline equals the fraud rate, **0.033** — not 0.5. The chain:
+
+| Model | PR-AUC | vs. baseline |
 |---|---|---|
-| < 0,10 | stabil | nichts |
-| 0,10 – 0,25 | moderate Verschiebung | beobachten |
-| ≥ 0,25 | deutlich verschoben | Modell prüfen / neu trainieren |
+| Random (fraud rate) | 0.0330 | 1.0× |
+| Logistic regression, unweighted | 0.0545 | 1.7× |
+| Logistic regression, class weights | 0.0673 | 2.0× |
+| All 7 imbalance strategies (best: SMOTE 100 %) | 0.1043 | 3.2× |
+| **LightGBM** | **0.4110** | **12.5×** |
+| LightGBM (test set, opened once) | 0.4680 | 14.2× |
 
-Befund Training → Test: **3 Merkmale deutlich verschoben** (`addr1_count` 3,85,
-`addr1_card_span` 2,47, `card1_count` 0,67), 4 beobachten, 20 stabil. Der Drift sitzt in den
-**Zähler-Features**, nicht im Betrag.
+**The reading:** going from logistic regression to LightGBM added **+0.307 PR-AUC**. All seven
+imbalance strategies together added only **+0.071**. The dominant lever is the **model family**,
+not the imbalance treatment and not the tuning.
 
-⚠️ **PSI ist ein Frühwarnsystem, kein Urteil.** Es misst die Verschiebung der
-*Eingangsverteilung*, nicht die *Güte*. Deshalb steht im Notebook daneben die tatsächliche
-PR-AUC je Zeitblock:
+![What worked](charts/02_hebel_vergleich.png)
+
+The waterfall makes it explicit: imbalance +0.0713, model family +0.3067, and the tuning step
+actually **cost** −0.0097 (the lightly tuned variant scored 0.4013, below the default 0.4110).
+Tuning is not free progress.
+
+## 2. Why accuracy is the wrong metric
+
+At a 3.3 % fraud rate, a model that always predicts "no fraud" gets **96.7 % accuracy** and
+catches nothing. The metric framework (step 3) shows this directly:
+
+| Model | Accuracy | PR-AUC | MCC | Recall |
+|---|---|---|---|---|
+| A — always "no fraud" | 0.9670 | 0.0330 | 0.0000 | 0.000 |
+| B — random | 0.4976 | 0.0329 | −0.0016 | 0.498 |
+| C — weakly informative | 0.9216 | 0.2632 | 0.2681 | 0.460 |
+
+Model A has the *highest* accuracy and finds *nothing*; MCC (0.00) exposes it mercilessly.
+That is why this project reports **PR-AUC, lift, MCC and cost** throughout.
+
+## 3. Baseline and imbalance — honest but weak
+
+The logistic regression baseline confirms the metric framework: unweighted it reaches PR-AUC
+0.0545 with a recall of **0.007** (it finds almost nothing); with class weights, 0.0673 at
+recall 0.641. Lift in the top 5 % is only 2.63×.
+
+Step 5 tests **seven imbalance strategies** on an identical LogReg:
+
+| Strategy | PR-AUC | Cost (val, €) |
+|---|---|---|
+| SMOTE (100 %) | 0.1043 | 214,560 |
+| SMOTE (50 %) | 0.1004 | 214,600 |
+| Class weights | 0.0948 | 215,610 |
+| No treatment | 0.0735 | 214,860 |
+
+The PR-AUC spread looks large (0.0735 → 0.1043), but the **cost spread is tiny** (214,560 € vs.
+215,610 €, ~0.5 %). At this threshold all strategies land in the same place — a first hint that
+the *threshold* matters more than the *imbalance trick*.
+
+## 4. LightGBM — the actual jump
+
+| Variant | PR-AUC |
+|---|---|
+| LightGBM default, 200 rounds | 0.4110 |
+| LightGBM with early stopping | 0.4085 |
+| LightGBM lightly tuned | 0.4013 |
+| Logistic regression (reference) | 0.1122 |
+
+3.7× the LogReg reference (+0.2987). Native categorical handling and missing-value handling
+(no imputation) do the work that LogReg cannot. Gain-based importance:
 
 ```
-Block      n          Betrugsrate  PR-AUC  Lift Top5%
-Training   438.125    3,507 %      0,5967  12,73
-Val         56.669    3,300 %      0,4234   9,93
-Test        57.175    3,753 %      0,4680  10,75
+R_emaildomain 12.36%  C1 11.24%  P_emaildomain 6.67%  C13 6.65%  D2 6.46%
+log_amount 5.43%  card1_count 4.21%  addr1_count 4.20%  C14 4.05%  D15 4.04%
 ```
 
-**Was die Minimalversion nicht ist:** kein Load-Balancer, keine Auth, keine Modell-Registry,
-kein Rollback, kein Schattenmodus. Der Weg ist gedacht — nicht „fertig".
+Lift at the top of the ranking is where the value sits: **26.6× in the top 0.5 %** (87.6 % of
+those cases are fraud), 9.8× in the top 5 %.
+
+## 5. The threshold is a business decision
+
+Cost assumptions (step 7): **35 € per manual review, 110 € per chargeback**.
+
+![Calibration](charts/08_kalibrierung.png)
+
+**First, calibrate.** The raw LightGBM score averages 0.2274 on validation while the true fraud
+rate is 0.0330 — the score is **6.9× too high**. Any cost rule built on raw scores would be
+wrong. After isotonic calibration the mean is 0.0332, essentially exact. (PR-AUC barely moves:
+0.4110 → 0.4035 — isotonic is monotone, it only creates ties.)
+
+![Cost comparison](charts/03_kosten_vergleich.png)
+
+| Decision rule | Cost (€) | % of baseline | Reviewed | Missed | Recall |
+|---|---|---|---|---|---|
+| No model (let everything through) | 488,271 | 100.00 % | 0 | 1,870 | 0.000 |
+| Global threshold, raw scores | 353,137 | 72.32 % | 3,008 | 920 | 0.508 |
+| Global, calibrated | 355,749 | 72.86 % | 2,900 | 944 | 0.495 |
+| **Amount-dependent (recommended)** | **332,584** | **68.11 %** | 3,017 | 1,005 | 0.463 |
+
+"No model" is 488,271 € = 282,571 € in fraud amounts + 205,700 € in chargebacks.
+
+![Amount threshold](charts/04_betragsschwelle.png)
+
+The recommended rule is a **curve, not a number**:
+
+```
+p ≥ 35 / (amount + 110)
+```
+
+A 2 € transaction needs p ≥ 0.312 before a review is worth it; a 4,000 € transaction only needs
+p ≥ 0.009. Why it works: the amount-dependent rule **reallocates review capacity** from cheap
+transactions (18.2 % of reviews below 50 €, vs. 33.1 % for the global rule) to expensive ones
+(24.3 % above 500 €, vs. 6.8 %). It drops 815 cases the global rule would have reviewed — only
+121 of them actual fraud, worth 6,742 €, against 28,525 € in saved review costs.
+
+Net effect: **332,584 € — 31.9 % below "no model" and 6.5 % below the best global threshold.**
+
+## 6. Is the difference real?
+
+![Walk-forward folds](charts/05_walkforward_folds.png)
+
+Walk-forward cross-validation, 5 folds, 7-day buffer:
+
+| Fold | PR-AUC LogReg | PR-AUC LightGBM | Difference |
+|---|---|---|---|
+| 1 | 0.0920 | 0.3487 | +0.2567 |
+| 2 | 0.1311 | 0.4727 | +0.3415 |
+| 3 | 0.1325 | 0.5026 | +0.3701 |
+| 4 | 0.1223 | 0.4470 | +0.3247 |
+| 5 | 0.2040 | 0.5422 | +0.3382 |
+
+LightGBM wins **5 of 5 folds**; mean difference **+0.3262**; paired t-test **p = 0.0001**;
+Cohen's d = **7.72** (very large).
+
+Two honest caveats: the Wilcoxon test cannot go below p = 0.0625 at n = 5 — that is a property
+of the test, not evidence against the effect. And the more robust evidence is the bootstrap on
+the **test set** (57,175 rows, 400 paired resamples):
+
+```
+LogReg    PR-AUC 0.1390   95% CI [0.1278, 0.1502]
+LightGBM  PR-AUC 0.4680   95% CI [0.4447, 0.4936]
+Difference                +0.3289   95% CI [+0.3074, +0.3507]
+Share of resamples with difference > 0: 100.0 %
+```
+
+The test set was opened **exactly once**, after all model selection was finished.
+
+## 7. Explainability — and its honest limit
+
+![SHAP groups](charts/06_shap_gruppen.png)
+
+SHAP on 12,000 test cases. Top mean |SHAP|: `M4`, `C1`, `log_amount`, `P_emaildomain`,
+`card1_count`, `R_emaildomain`, `card6`, `D2`, `C14`, `card1_addr_span`. Grouped:
+
+| Group | Share of total |SHAP| |
+|---|---|
+| Device / card | 25.4 % |
+| Distance / D-fields | 16.6 % |
+| Counters (past) | 14.6 % |
+| Product / e-mail | 14.2 % |
+| Amount | 6.9 % |
+| Missing values | 3.1 % |
+| Time | 1.7 % |
+
+The model leans on **device, card and past-count** signals, not on the amount — which is
+reassuring for a fraud model.
+
+Three local cases show what an explanation actually looks like:
+
+- **A — hit (fraud, flagged):** 2,680 €, score 0.9465. Driven by `C1 = 5` (+1.135), `M4 = M0`
+  (+0.618), `C14 = 1` (+0.601), `log(amount) = 7.89` (+0.478).
+- **B — false alarm (legitimate, flagged):** 15.25 €, score 0.9945.
+- **C — miss (fraud, not flagged):** 3,133.06 €, score 0.3821.
+
+**Where explainability ends:** `C1`, `C13`, `C14`, `D2`, `D15` are **anonymized counting
+features**. SHAP puts them at the top — and that is precisely the boundary. A SHAP plot can say
+*"the model used this feature heavily"*; it cannot say *"this feature means X in the business."*
+Comparing SHAP with gain importance, the top-8 lists agree on **6 of 8** features.
+
+## 8. Operations and monitoring
+
+![PSI drift](charts/07_psi_drift.png)
+
+**Artifact.** `model.txt` **plus** `feature_config.json`. The config is not decoration: without
+it the server does not know the feature *order* or the category codes. A model without its
+config is unusable.
+
+**Endpoint.** FastAPI with `/health`, `/predict`, `/predict_batch`. The quiet killer in
+production: the server computes `log_amount` itself (`LN(1 + TransactionAmt)`), exactly as the
+dbt pipeline does. If serving computes it differently from training, nothing crashes — the
+scores are simply wrong. The notebook therefore checks **server score against notebook score**
+on the same rows: identical.
+
+**PSI drift, training → test:**
+
+| PSI | Meaning | Action |
+|---|---|---|
+| < 0.10 | stable | none |
+| 0.10 – 0.25 | moderate shift | watch |
+| ≥ 0.25 | clearly shifted | check / retrain |
+
+Finding: **3 features clearly shifted** (`addr1_count` 3.85, `addr1_card_span` 2.47,
+`card1_count` 0.67), 4 to watch, the rest stable. The drift sits in the **counter features**,
+not in the amount.
+
+⚠️ **PSI is an early-warning system, not a verdict.** It measures a shift in the *input
+distribution*, not in *quality*. That is why the notebook reports the actual PR-AUC per time
+block next to it:
+
+```
+Block      n          Fraud rate   PR-AUC  Lift top 5%
+Training   438,125    3.507 %      0.5967  12.73
+Val         56,669    3.300 %      0.4234   9.93
+Test        57,175    3.753 %      0.4680  10.75
+```
+
+PR-AUC training → test: 0.5967 → 0.4680. The model holds up, but the drop is a signal that this
+model needs **retraining** in operation.
+
+**What the minimal version is not:** no load balancer, no auth, no model registry, no rollback,
+no shadow mode. The path is designed — not "finished".
 
 ---
 
-## Daten & Reproduktion
+## Reproduce
 
-**Der Datensatz liegt nicht im Repo** (1,4 GB). Bezug:
+The dataset is **not** in the repo (~1.4 GB). Get it from
+[Kaggle](https://www.kaggle.com/c/ieee-fraud-detection/data) and unpack into `data/`:
 
-1. Kaggle: <https://www.kaggle.com/c/ieee-fraud-detection/data>
-2. Entpacken nach `data/`:
-   ```
-   data/train_transaction.csv
-   data/train_identity.csv
-   data/test_transaction.csv
-   data/test_identity.csv
-   ```
-
-**Setup:**
+```
+data/train_transaction.csv
+data/train_identity.csv
+data/test_transaction.csv
+data/test_identity.csv
+```
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1) dbt-Pipeline bauen (erzeugt fraud.duckdb)
+# 1) build the dbt pipeline (creates fraud.duckdb)
 cd dbt_fraud
-dbt run --profiles-dir .        # profiles.yml aus profiles.yml.example ableiten
+dbt run --profiles-dir .        # derive profiles.yml from profiles.yml.example
 cd ..
 
-# 2) Notebooks der Reihe nach ausführen (01 -> 10)
+# 2) run the notebooks in order (01 -> 10)
 ```
 
-**Hinweis zum Speicher:** Die Umgebung hier hat ein 1-GB-Limit. Deshalb wird die große Tabelle
-**nie** komplett nach pandas geladen — alles läuft über DuckDB-Aggregation und
-`fetchnumpy()`. Wer mehr RAM hat, kann die Schritte vereinfachen; die inhaltlichen
-Entscheidungen bleiben gleich.
+**Memory note:** the environment here has a 1 GB limit. The large table is therefore **never**
+loaded into pandas as a whole — everything goes through DuckDB aggregation and `fetchnumpy()`.
+With more RAM the steps can be simplified; the substantive decisions stay the same.
 
 ---
 
-## Was dieses Projekt bewusst ehrlich macht
+## What this project deliberately keeps honest
 
-- **Die Betrugsrate schwankt** (Schritt 1) — und das wird nicht weggerechnet.
-- **Das Testset wurde genau einmal geöffnet** (Schritt 8). Danach keine Modellwahl mehr darauf.
-- **`C1`, `C13`, `C14`, `D2`, `D15` sind anonymisierte Zählmerkmale.** SHAP zeigt sie ganz
-  oben — und genau hier endet die Erklärbarkeit. Das steht im Notebook, statt es zu kaschieren.
-- **Die Schwelle ist eine Kostenentscheidung**, keine Modellentscheidung (Schritt 7).
-- **Monitoring findet Drift, behebt sie nicht.** Ein Alarm löst Arbeit aus.
+- **The fraud rate drifts** (step 1) — and it is not smoothed away.
+- **The test set was opened exactly once** (step 8). No model selection afterwards.
+- **`C1`, `C13`, `C14`, `D2`, `D15` are anonymized counting features.** SHAP puts them at the
+  top — and that is where explainability ends. That is stated, not hidden.
+- **The threshold is a cost decision**, not a model decision (step 7).
+- **Monitoring finds drift; it does not fix it.** An alarm triggers work.
 
 ---
 
-## Lizenz / Kontext
+## License / context
 
-Privates Lern- und Portfolioprojekt. Der IEEE-CIS-Datensatz unterliegt den
-Kaggle-Nutzungsbedingungen.
+Private learning and portfolio project. The IEEE-CIS dataset is subject to Kaggle's terms of use.
