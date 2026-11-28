@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: "Bereinigte Transaktionen (ohne anonyme V-Spalten). Basis fuer alle Features."
+    columns:
+      - name: TransactionID
+        description: "Eindeutiger Schluessel."
+        data_tests:
+          - unique
+          - not_null
+      - name: isFraud
+        description: "Zielvariable: 1 = Betrug/Rueckbuchung."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+      - name: TransactionAmt
+        data_tests:
+          - not_null
+
+  - name: stg_identity
+    description: "Geraete- und Netzwerkinfos (nur ~24% Abdeckung)."
+    columns:
+      - name: TransactionID
+        data_tests:
+          - unique
+          - not_null
+
+  - name: fct_fraud_features
+    description: "Modellfertige Feature-Tabelle: eine Zeile pro Transaktion."
+    columns:
+      - name: TransactionID
+        data_tests:
+          - unique
+          - not_null
+      - name: isFraud
+        data_tests:
+          - not_null

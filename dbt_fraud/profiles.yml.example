@@ -1,0 +1,10 @@
+# Nach ~/.dbt/profiles.yml kopieren
+fraud:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: /data/.openclaw/workspace/fraud/fraud.duckdb
+      threads: 2
+      settings:
+        memory_limit: '1500MB'

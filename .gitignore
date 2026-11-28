@@ -1,0 +1,30 @@
+# --- Daten & Artefakte (NICHT ins Repo) ---------------------------------
+# IEEE-CIS Fraud Detection ist ~1,4 GB (train_transaction.csv allein 652 MB).
+# Bezug: https://www.kaggle.com/c/ieee-fraud-detection/data  ->  data/
+data/
+*.duckdb
+*.zip
+*.csv
+
+# --- Python --------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# --- dbt -----------------------------------------------------------------
+dbt_fraud/target/
+dbt_fraud/logs/
+dbt_fraud/dbt_packages/
+
+# --- PDF-Zwischendateien -------------------------------------------------
+pdf/*.html
+
+# --- Laufzeit ------------------------------------------------------------
+*.log
+/tmp/fraud_uvicorn.log
+
+# --- Betriebssystem ------------------------------------------------------
+.DS_Store
+Thumbs.db

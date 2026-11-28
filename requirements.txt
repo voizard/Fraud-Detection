@@ -1,0 +1,30 @@
+# Fraud Detection — Python-Abhängigkeiten
+# Stand: 2026-11-28 (Versionen, mit denen das Projekt real durchgelaufen ist)
+
+# --- Daten & Analyse ---
+duckdb==2.0.1
+pandas==3.1.1
+numpy==2.5.5
+pyarrow==26.0.1
+
+# --- Modellierung ---
+scikit-learn==1.9.1
+lightgbm==4.7.0
+
+# --- Erklärbarkeit ---
+shap==0.54.1
+
+# --- Visualisierung ---
+matplotlib==3.11.2
+
+# --- dbt-Pipeline ---
+dbt-duckdb==1.11.1
+
+# --- Serving (Schritt 10) ---
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+
+# --- Notebooks & PDF ---
+nbconvert==7.17.2
+weasyprint==70.0
