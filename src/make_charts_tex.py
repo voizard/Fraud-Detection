@@ -147,7 +147,8 @@ CHARTS.append(("03_kosten_vergleich", r"""
   \node[anchor=south, font=\scriptsize\bfseries] at (3.5,332.584) {332,584 \euro{}};
   \draw[<->, cgruen, very thick] (4.15,332.584) -- (4.15,488.271);
   \node[cgruen, font=\scriptsize\bfseries, anchor=west] at (4.22,410)
-    {$-31.9\%$\\$(155{,}687$ \euro{}$)$};  \node[anchor=north, font=\scriptsize, align=center] at (0.5,-0.010) {No model\\(let all through)};
+    {$-31.9\,\%$\\$\ (155{,}687$ \euro{}$)$};
+  \node[anchor=north, font=\scriptsize, align=center] at (0.5,-0.010) {No model\\(let all through)};
   \node[anchor=north, font=\scriptsize, align=center] at (1.5,-0.010) {Global\\threshold};
   \node[anchor=north, font=\scriptsize, align=center] at (2.5,-0.010) {Global\\calibrated};
   \node[anchor=north, font=\scriptsize, align=center] at (3.5,-0.010) {AMOUNT-\\DEPENDENT\\(recommended)};
